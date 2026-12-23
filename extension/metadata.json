@@ -1,0 +1,7 @@
+{
+  "uuid": "clipshare@arulh.github.io",
+  "name": "Clipshare",
+  "description": "Send text from your phone to this PC's clipboard over your local network. Shows when something arrives, and lets you pair and remove devices.\n\nRequires the Clipshare server, which is installed separately: see the homepage. The server writes text sent by paired devices to the clipboard. It never reads the clipboard, and this extension doesn't access it.",
+  "shell-version": ["50"],
+  "url": "https://github.com/arulh/clipboard-share"
+}

@@ -1,7 +1,9 @@
 pub mod clipboard;
 pub mod config;
+pub mod dbus;
 pub mod net;
 pub mod notify;
+pub mod pairing;
 pub mod paths;
 pub mod server;
 pub mod store;

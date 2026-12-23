@@ -1,0 +1,19 @@
+.clipshare-received {
+    color: -st-accent-color;
+}
+
+.clipshare-dialog .modal-dialog-content-box {
+    spacing: 12px;
+}
+
+.clipshare-title {
+    font-size: 1.3em;
+    font-weight: bold;
+    text-align: center;
+}
+
+.clipshare-fingerprint {
+    font-family: monospace;
+    font-size: 0.9em;
+    text-align: center;
+}

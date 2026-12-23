@@ -18,7 +18,20 @@ This installs `clipshare` to `~/.local/bin` and runs it as a systemd user servic
 you're logged in. Fedora Workstation's default firewall already allows the port. On other
 systems you may need to open TCP port 8443.
 
+### GNOME Shell extension
+
+Optional, for GNOME 50. It adds a panel icon that lights up when something arrives, and a menu
+for pairing and removing devices. It needs the server above to be installed.
+
+```sh
+./pack-extension.sh --install
+# Log out and back in, then:
+gnome-extensions enable clipshare@arulh.github.io
+```
+
 ## Pair a device
+
+Choose **Pair a Device…** in the extension's menu, or run:
 
 ```sh
 clipshare pair
@@ -77,6 +90,7 @@ Keys and the device list are in `~/.local/share/clipshare`, readable only by you
 systemctl --user disable --now clipshare
 rm ~/.local/bin/clipshare ~/.config/systemd/user/clipshare.service \
    ~/.local/share/applications/clipshare.desktop
+gnome-extensions uninstall clipshare@arulh.github.io
 rm -r ~/.local/share/clipshare  # keys and paired devices
 ```
 
@@ -88,4 +102,20 @@ If you installed the certificate on a phone, remove it there too.
 cargo test
 ```
 
+The extension in `extension/` talks to the server over D-Bus (`src/dbus.rs`).
+
+### Releasing the extension
+
+1. Raise `shell-version` in `extension/metadata.json` only for GNOME versions you've tested.
+2. Run `./pack-extension.sh`.
+3. Upload `target/clipshare@arulh.github.io.shell-extension.zip` at
+   <https://extensions.gnome.org/upload/>. The site assigns the version number.
+
+If you change the D-Bus interface, keep it compatible: people update the extension and the
+server separately.
+
 The original C++ prototype is in `legacy/`.
+
+## License
+
+[MIT](LICENSE)

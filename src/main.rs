@@ -5,17 +5,20 @@ use std::{
     time::Duration,
 };
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use clipshare::{
     clipboard::SystemClipboard,
     config::Config,
-    net, notify, paths,
+    dbus, net,
+    notify::{self, Event},
+    pairing::Offer,
+    paths,
     server::{self, App, SharedTls},
     store::{PAIRING_LIFETIME, Store, now},
     tls::Certificates,
 };
-use qrcode::{EcLevel, QrCode, render::unicode::Dense1x2};
+use qrcode::{QrCode, render::unicode::Dense1x2};
 use tokio::{
     net::TcpListener,
     sync::mpsc,
@@ -78,7 +81,7 @@ async fn serve(config: Config, store: Store) -> Result<()> {
     println!("Listening on port {}", config.port);
 
     let (events, receiver) = mpsc::unbounded_channel();
-    tokio::spawn(notify::run(receiver, config.show_preview));
+    tokio::spawn(report(receiver, config.clone()));
     let app = App {
         store,
         clipboard: Box::new(SystemClipboard::default()),
@@ -88,6 +91,30 @@ async fn serve(config: Config, store: Store) -> Result<()> {
     tokio::spawn(keep_certificate_current(certs, tls.clone()));
     server::serve(listener, tls, app).await;
     Ok(())
+}
+
+/// Tell the desktop about events, through notifications and the GNOME Shell extension.
+async fn report(mut events: mpsc::UnboundedReceiver<Event>, config: Config) {
+    let (notifications, receiver) = mpsc::unbounded_channel();
+    tokio::spawn(notify::run(receiver, config.show_preview));
+
+    let start = async {
+        let dir = paths::data_dir()?;
+        dbus::start(Store::open(dir.clone())?, dir, config.port).await
+    };
+    // Receiving text still works without this, so it isn't fatal.
+    let bus = start
+        .await
+        .inspect_err(|e| eprintln!("The GNOME Shell extension won't work: {e:#}"))
+        .ok();
+    while let Some(event) = events.recv().await {
+        if let Some(bus) = &bus
+            && let Err(e) = dbus::announce(bus, &event).await
+        {
+            eprintln!("Couldn't tell the GNOME Shell extension: {e}");
+        }
+        let _ = notifications.send(event);
+    }
 }
 
 /// The certificate names this PC's addresses, so it has to follow them when they change.
@@ -122,28 +149,18 @@ async fn pair(config: Config, store: Store, host: Option<String>) -> Result<()> 
              Start it with: systemctl --user start clipshare"
         );
     }
-    let host = match host {
-        Some(host) => host,
-        None => net::primary_ip(&net::lans()?)
-            .context("this PC isn't connected to a local network")?
-            .to_string(),
-    };
-    let certs = Certificates::open(&paths::data_dir()?)?;
     let known: HashSet<String> = store.devices()?.into_iter().map(|d| d.id).collect();
-    let code = store.begin_pairing()?;
+    let offer = Offer::new(&store, &paths::data_dir()?, host, port)?;
 
-    // The code goes after the "#" because browsers never send that part over the network.
-    // The page reads it and sends it itself, once the connection is encrypted.
-    let url = format!("https://{host}:{port}/#pair={code}");
-    println!("Scan this with your phone's camera:\n\n{}", qr_code(&url)?);
-    println!("Or open: {url}\n");
+    println!("Scan this with your phone's camera:\n\n{}", draw(&offer.qr));
+    println!("Or open: {}\n", offer.url);
     println!(
         "The first time, your browser will warn that it doesn't know this PC. Before you\n\
          continue, check that the certificate's SHA-256 fingerprint is:\n\n  {}\n\n\
          To get rid of the warning, install the certificate linked from the page. Its\n\
          SHA-256 fingerprint is:\n\n  {}\n",
-        wrap(&certs.server_fingerprint()?),
-        wrap(&certs.ca_fingerprint()?),
+        wrap(&offer.server_fingerprint),
+        wrap(&offer.ca_fingerprint),
     );
     println!(
         "Waiting for a device. The code works once and expires in {} minutes. Ctrl+C cancels.",
@@ -151,9 +168,9 @@ async fn pair(config: Config, store: Store, host: Option<String>) -> Result<()> 
     );
 
     let outcome = tokio::select! {
-        result = wait_until_used(&store, &code) => result,
+        result = wait_until_used(&store, &offer.code) => result,
         _ = tokio::signal::ctrl_c() => {
-            store.cancel_pairing(&code)?;
+            store.cancel_pairing(&offer.code)?;
             println!("\nCancelled.");
             return Ok(());
         }
@@ -169,14 +186,12 @@ async fn pair(config: Config, store: Store, host: Option<String>) -> Result<()> 
 }
 
 /// Always black on white, whatever the terminal's theme, so that cameras can read it.
-fn qr_code(text: &str) -> Result<String> {
-    let code = QrCode::with_error_correction_level(text, EcLevel::L)
-        .map_err(|e| anyhow!("making the QR code: {e}"))?;
+fn draw(code: &QrCode) -> String {
     let drawing = code.render::<Dense1x2>().build();
-    Ok(drawing
+    drawing
         .lines()
         .map(|line| format!("\x1b[38;5;16;48;5;231m{line}\x1b[0m\n"))
-        .collect())
+        .collect()
 }
 
 async fn wait_until_used(store: &Store, code: &str) -> Result<()> {
