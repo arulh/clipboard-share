@@ -1,0 +1,22 @@
+[Unit]
+Description=Clipshare: receive text from paired devices on the local network
+# The clipboard and notifications only exist while you're logged in to the desktop.
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/clipshare serve
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=graphical-session.target

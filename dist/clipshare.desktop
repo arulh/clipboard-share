@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Clipshare
+Comment=Receive text from your phone on this PC's clipboard
+Exec=clipshare serve
+Icon=edit-paste
+# Not an app you launch. This gives its notifications a name and an entry in Settings.
+NoDisplay=true

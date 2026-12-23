@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Clipshare</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="/icon.svg" alt="" width="32" height="32">
+      <h1>Clipshare</h1>
+    </header>
+
+    <form id="send" hidden>
+      <button type="button" id="paste" class="primary">Paste &amp; send</button>
+      <label for="text">Or type something to send</label>
+      <textarea id="text" rows="7" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+      <button id="send-text">Send text</button>
+    </form>
+
+    <form id="pair" hidden>
+      <h2>Pair this device</h2>
+      <p>It will be able to put text on your PC's clipboard.</p>
+      <label for="name">Device name</label>
+      <input id="name" maxlength="40" autocomplete="off" required>
+      <button class="primary">Pair</button>
+    </form>
+
+    <section id="unpaired" hidden>
+      <h2>This device isn't paired</h2>
+      <p>On your PC, run <code>clipshare pair</code> and scan the code it shows.</p>
+    </section>
+
+    <p id="status" role="status"></p>
+
+    <footer id="paired-as" hidden>
+      <p>Paired as <b id="device"></b></p>
+      <details>
+        <summary>Stop the browser's security warning</summary>
+        <p>
+          <a href="/clipshare-ca.crt">Download this PC's certificate</a> and install it.
+          Check its SHA-256 fingerprint against the one <code>clipshare pair</code> shows.
+        </p>
+        <ul>
+          <li><b>iPhone:</b> Settings → General → VPN &amp; Device Management, install the
+            profile. Then turn it on in General → About → Certificate Trust Settings.</li>
+          <li><b>Android:</b> search Settings for “CA certificate”, then pick the
+            downloaded file.</li>
+        </ul>
+        <p>It only works for addresses on local networks, never for real websites.</p>
+      </details>
+    </footer>
+  </main>
+</body>
+</html>
